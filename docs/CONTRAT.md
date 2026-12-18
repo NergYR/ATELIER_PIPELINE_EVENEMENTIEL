@@ -1,3 +1,4 @@
+
 # 📜 Contrat d'interface — v1
 
 > Source de vérité partagée par l'API, le worker, la plateforme et la CI.
