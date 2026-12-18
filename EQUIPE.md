@@ -16,7 +16,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @NergYR | Worker | Louis TREARD |
+| @LOGIN_WORKER | Worker | <nom prénom> |
 
 ### Rôle 3 — Plateforme
 
@@ -28,7 +28,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_OPS | CI & Ops | <nom prénom> |
+| @HuGySan | CI & Ops |  POULAIN Killian |
 
 <!--
 Règles :

@@ -10,7 +10,7 @@
 /api/                    @LOGIN_API
 
 # Rôle 2 — Worker
-/worker/                 @NergYR
+/worker/                 @LOGIN_WORKER
 
 # Rôle 3 — Plateforme
 /infra/                  @LOGIN_INFRA
@@ -18,5 +18,5 @@
 /stack.yml               @LOGIN_INFRA
 
 # Rôle 4 — CI & Ops
-/.github/workflows/      @LOGIN_OPS
-/observability/          @LOGIN_OPS
+/.github/workflows/      @HuGySan
+/observability/          @HuGySan
