@@ -77,6 +77,15 @@ def healthz():
     return jsonify(status="ok", version=APP_VERSION), 200
 
 
+def mark_failed(item, error):
+    """Passe un job en FAILED (au mieux : si DynamoDB est aussi en panne, on se contente du log)."""
+    failed = {**item, "status": "FAILED", "error": error, "processed_at": datetime.now(UTC).isoformat()}
+    try:
+        aws("dynamodb", "resource").Table(TABLE_NAME).put_item(Item=failed)
+    except Exception as exc:
+        app.logger.error("job %s : impossible de le passer en FAILED : %s", item["job_id"], exc)
+
+
 @app.post("/upload")
 def upload():
     file = request.files.get("file")
@@ -88,18 +97,22 @@ def upload():
     key = f"{job_id}/{filename}"
     now = datetime.now(UTC).isoformat()
 
+    pending = None  # renseigné une fois l'item PENDING écrit
     try:
         # Ordre imposé par docs/CONTRAT.md : S3 -> DynamoDB PENDING -> SQS.
         aws("s3").put_object(Bucket=BUCKET_NAME, Key=key, Body=data)
-        aws("dynamodb", "resource").Table(TABLE_NAME).put_item(
-            Item={"job_id": job_id, "status": "PENDING", "filename": filename, "submitted_at": now}
-        )
+        item = {"job_id": job_id, "status": "PENDING", "filename": filename, "submitted_at": now}
+        aws("dynamodb", "resource").Table(TABLE_NAME).put_item(Item=item)
+        pending = item
         sqs = aws("sqs")
         queue_url = sqs.get_queue_url(QueueName=QUEUE_NAME)["QueueUrl"]
         message = {"job_id": job_id, "bucket": BUCKET_NAME, "key": key, "submitted_at": now}
         sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(message))
     except Exception as exc:
         app.logger.error("upload %s échoué : %s", job_id, exc)
+        if pending is not None:
+            # L'item PENDING existe mais aucun message ne le fera avancer : on le clôt en FAILED.
+            mark_failed(pending, f"publication SQS impossible : {exc}")
         return jsonify(error="échec de l'enregistrement du fichier"), 500
 
     UPLOADS.inc()
@@ -109,7 +122,11 @@ def upload():
 
 @app.get("/status/<job_id>")
 def status(job_id):
-    item = aws("dynamodb", "resource").Table(TABLE_NAME).get_item(Key={"job_id": job_id}).get("Item")
+    try:
+        item = aws("dynamodb", "resource").Table(TABLE_NAME).get_item(Key={"job_id": job_id}).get("Item")
+    except Exception as exc:
+        app.logger.error("status %s : DynamoDB injoignable : %s", job_id, exc)
+        return jsonify(error="stockage indisponible"), 503
     if item is None:
         return jsonify(error="job inconnu"), 404
     return jsonify(to_json(item)), 200
