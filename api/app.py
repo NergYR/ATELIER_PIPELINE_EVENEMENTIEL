@@ -72,7 +72,8 @@ def count_request(response):
 def healthz():
     try:
         aws("s3").head_bucket(Bucket=BUCKET_NAME)
-    except Exception:  # Floci injoignable, bucket absent, identifiants refusés...
+    except Exception as exc:  # Floci injoignable, bucket absent, identifiants refusés...
+        app.logger.warning("healthz : bucket %s injoignable : %s", BUCKET_NAME, exc)
         return jsonify(status="error"), 503
     return jsonify(status="ok", version=APP_VERSION), 200
 
