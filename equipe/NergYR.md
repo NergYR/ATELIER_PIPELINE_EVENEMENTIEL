@@ -23,7 +23,7 @@ Worker (`worker/`)
 |---|---|
 | #24 (API, @BluenessDev) | Test d'intégration local API + worker avec moto : upload de `tests/fixtures/sample.txt` → `202`, item `PENDING`, message SQS lu par `process()`, puis `DONE` avec les valeurs attendues par `tests/e2e.sh` (5 lignes, 57 mots, 328 octets, SHA-256) et `submitted_at` conservé ; labels `route` de `http_requests_total` sans explosion de cardinalité. Proposé : passer le job en `FAILED` si `send_message` échoue, `503` JSON sur `/status` si Floci tombe, réutiliser les clients boto3. |
 | #15 (contrat) | Relecture de toutes les sections et validation de la partie Worker (format du message SQS, item `DONE`/`FAILED`, DLQ `maxReceiveCount=3`, métriques `:9100`) ; aide aux coéquipiers dont la case « Validé par » sautait à cause de merges mal résolus. |
-| #10 (équipe, @BluenessDev) | Inscription API : ligne `EQUIPE.md`, placeholder `CODEOWNERS` et fiche. |
+| #10 (équipe, @BluenessDev) | Approbation de l'inscription API (ligne `EQUIPE.md`, placeholder `CODEOWNERS`, fiche) ; commentaire réduit à « Approved », à détailler davantage la prochaine fois. |
 
 ## Une difficulté rencontrée et comment je l'ai résolue
 
