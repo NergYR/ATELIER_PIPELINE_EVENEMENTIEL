@@ -13,9 +13,9 @@
 /worker/                 @NergYR
 
 # Rôle 3 — Plateforme
-/infra/                  @LOGIN_INFRA
-/compose.yml             @LOGIN_INFRA
-/stack.yml               @LOGIN_INFRA
+/infra/                  @MAobrad
+/compose.yml             @MAobrad
+/stack.yml               @MAobrad
 
 # Rôle 4 — CI & Ops
 /.github/workflows/      @HuGySan

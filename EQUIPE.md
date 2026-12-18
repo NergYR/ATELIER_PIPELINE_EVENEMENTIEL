@@ -1,8 +1,8 @@
 # 👥 Équipe
 
-**Nom de l'équipe** : <nom de l'équipe>
+**Nom de l'équipe** : Les Loutres
 
-**Dépôt** : https://github.com/<owner>/<repo>
+**Dépôt** : https://github.com/NergYR/ATELIER_PIPELINE_EVENEMENTIEL
 
 <!-- Un tableau par rôle, séparés par un titre : chacun ne modifie que le sien, sans conflit avec les autres. -->
 
@@ -22,7 +22,7 @@
 
 | Login GitHub | Rôle(s) | Prénom Nom |
 |---|---|---|
-| @LOGIN_INFRA | Plateforme | <nom prénom> |
+| @MAobrad | Plateforme | Marko Obradovic|
 
 ### Rôle 4 — CI & Ops
 
