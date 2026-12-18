@@ -211,7 +211,7 @@ jobs:
   # Job unique à rendre obligatoire dans la protection de main (séquence 2).
   ci-ok:
     if: always()
-    needs: [changes, lint, unit-tests, build, scan, e2e, push]
+    needs: [changes, lint, unit-tests, build, scan, e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: Tous les jobs requis sont verts
