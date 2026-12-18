@@ -28,4 +28,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
 # --worker-tmp-dir /tmp : le système de fichiers sera en lecture seule (read_only + tmpfs /tmp)
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "4", "--worker-tmp-dir", "/tmp", "--access-logfile", "-", "app:app"]
+# --no-control-socket : gunicorn 27 crée sinon $HOME/.gunicorn, or HOME=/ n'est pas
+#   inscriptible pour l'UID 10001 (« Control server error: Permission denied ») ; inutile en conteneur
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "4", "--worker-tmp-dir", "/tmp", "--no-control-socket", "--access-logfile", "-", "app:app"]
