@@ -42,6 +42,14 @@ def test_healthz_ok(client):
     assert resp.get_json()["status"] == "ok"
 
 
+def test_healthz_503_logs_the_cause(client, caplog):
+    boto3.client("s3").delete_bucket(Bucket="uploads")
+    resp = client.get("/healthz")
+    assert resp.status_code == 503
+    assert resp.get_json() == {"status": "error"}
+    assert "uploads" in caplog.text  # la cause apparaît dans les logs, pas dans la réponse
+
+
 def test_upload_returns_202_and_job_id(client):
     resp = upload(client)
     assert resp.status_code == 202
