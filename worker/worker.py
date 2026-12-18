@@ -84,6 +84,18 @@ def now_iso():
     return datetime.now(UTC).isoformat()
 
 
+def save_item(table, job_id, **fields):
+    """Met à jour l'item du job sans écraser les attributs écrits par l'API (submitted_at...)."""
+    names = {f"#a{i}": k for i, k in enumerate(fields)}
+    values = {f":v{i}": v for i, v in enumerate(fields.values())}
+    table.update_item(
+        Key={"job_id": job_id},
+        UpdateExpression="SET " + ", ".join(f"#a{i} = :v{i}" for i in range(len(fields))),
+        ExpressionAttributeNames=names,
+        ExpressionAttributeValues=values,
+    )
+
+
 def process(body, s3, table):
     """Traite un message SQS. Lève PermanentError si le job ne pourra jamais réussir."""
     job = json.loads(body)  # JSON invalide => exception => retry puis DLQ
@@ -93,16 +105,13 @@ def process(body, s3, table):
     except s3.exceptions.NoSuchKey as exc:
         raise PermanentError(f"fichier introuvable : s3://{bucket}/{key}") from exc
     item = {
-        "job_id": job_id,
         "status": "DONE",
         "filename": key.split("/", 1)[-1],
         "processed_at": now_iso(),
         **compute_stats(data),
     }
-    if job.get("submitted_at"):
-        item["submitted_at"] = job["submitted_at"]
-    table.put_item(Item=item)
-    return item
+    save_item(table, job_id, **item)
+    return {"job_id": job_id, **item}
 
 
 def handle(message, sqs, queue_url, s3, table):
@@ -120,14 +129,14 @@ def handle(message, sqs, queue_url, s3, table):
         log.warning("job en échec définitif : %s", exc)
         try:
             job = json.loads(body)
-            table.put_item(Item={
-                "job_id": job["job_id"],
-                "status": "FAILED",
-                "filename": job["key"].split("/", 1)[-1],
-                "error": str(exc),
-                "processed_at": now_iso(),
-                **({"submitted_at": job["submitted_at"]} if job.get("submitted_at") else {}),
-            })
+            save_item(
+                table,
+                job["job_id"],
+                status="FAILED",
+                filename=job["key"].split("/", 1)[-1],
+                error=str(exc),
+                processed_at=now_iso(),
+            )
             sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
         except Exception:  # noqa: BLE001
             log.exception("impossible d'écrire FAILED, le message sera retenté")
