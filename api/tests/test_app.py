@@ -83,6 +83,33 @@ def test_metrics_exposes_counters(client):
     assert "upload_bytes_bucket" in text
 
 
+def test_upload_marks_job_failed_when_sqs_fails(client, monkeypatch):
+    real_aws = api.aws
+
+    def aws_without_queue(service, kind="client"):
+        if service == "sqs":
+            raise RuntimeError("SQS injoignable")
+        return real_aws(service, kind)
+
+    monkeypatch.setattr(api, "aws", aws_without_queue)
+    resp = upload(client)
+    assert resp.status_code == 500
+    items = boto3.client("dynamodb").scan(TableName="results")["Items"]
+    assert len(items) == 1
+    assert items[0]["status"]["S"] == "FAILED"
+    assert "SQS" in items[0]["error"]["S"]
+
+
+def test_status_is_503_json_when_dynamodb_is_down(client, monkeypatch):
+    def broken_aws(service, kind="client"):
+        raise RuntimeError("Floci injoignable")
+
+    monkeypatch.setattr(api, "aws", broken_aws)
+    resp = client.get("/status/n-importe-quoi")
+    assert resp.status_code == 503
+    assert "error" in resp.get_json()
+
+
 def test_read_secret_prefers_file(tmp_path, monkeypatch):
     (tmp_path / "aws_access_key_id").write_text("from-file\n")
     monkeypatch.setattr(api, "SECRETS_DIR", str(tmp_path))
