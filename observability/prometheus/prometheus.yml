@@ -21,3 +21,4 @@ scrape_configs:
       - names: ["worker"]
         type: A
         port: 9100
+        
