@@ -8,23 +8,31 @@
 
 ---
 
-## 1. Rôle API — @…
+## 1. Rôle API — @BluenessDev
 
 **Q1.** Pourquoi `POST /upload` renvoie-t-il `202 Accepted` et pas `200 OK` ? Que doit faire le client ensuite ?
 
-> …
+> `200 OK` dirait que le traitement est **terminé**. Or l'API ne fait que déposer le fichier et publier un job : le comptage et le SHA-256 sont faits plus tard, en arrière-plan, par le worker. `202 Accepted` signifie « demande acceptée, traitement en cours ». La réponse ne contient que `{"job_id": "…"}`. Le client doit ensuite interroger `GET /status/<job_id>` régulièrement (polling) : `PENDING` tant que le worker n'est pas passé, puis `DONE` (avec `lines`, `words`, `bytes`, `sha256`) ou `FAILED` (avec `error`). C'est ce que fait `tests/e2e.sh`.
 
 **Q2.** Dans quel ordre l'API écrit-elle dans S3, DynamoDB et SQS ? Que se passerait-il si on envoyait le message SQS **avant** d'écrire `PENDING` ?
 
-> …
+> ① `put_object` S3 (`<job_id>/<filename>`) → ② `put_item` `PENDING` dans DynamoDB → ③ `send_message` SQS → `202`. Chaque étape prépare ce dont la suivante a besoin : quand le worker reçoit le message, le fichier et l'item existent déjà. Si on publiait **avant** `PENDING`, le worker (long polling, il répond en quelques ms) pourrait écrire `DONE`, puis l'API écraserait l'item avec son `put_item` `PENDING` : le job resterait `PENDING` pour toujours (*race condition*). Et si le `put_item` échouait après l'envoi, le worker traiterait un job que `/status` ne connaît pas. À l'inverse, si c'est SQS qui échoue en dernier, l'API repasse l'item en `FAILED` avec `error` (ajouté dans #24), pour qu'il ne reste pas bloqué en `PENDING`.
 
 **Q3.** Comment l'API obtient-elle ses identifiants AWS en compose, puis en Swarm ? Pourquoi garder un « repli » sur les variables d'environnement ?
 
-> …
+> `read_secret(name, env_var)` lit d'abord le fichier `/run/secrets/<name>`, sinon la variable d'environnement. **En compose**, il n'y a pas de Docker secrets : les identifiants sont `AWS_ACCESS_KEY_ID=test` / `AWS_SECRET_ACCESS_KEY=test` (ancre `x-aws-env` de `compose.yml`), sans risque car Floci les accepte tous. **En Swarm**, `swarm-up.sh` crée les secrets (`docker secret create aws_access_key_id …`), et la stack les monte dans `/run/secrets/` (tmpfs en mémoire). Ils n'apparaissent alors ni dans `docker inspect`, ni dans l'environnement du processus, ni dans l'image. Le repli permet d'utiliser **la même image** partout : en compose, dans les tests (`pytest` avec moto) et en CI, où il n'y a pas de Swarm.
 
 **Q4.** Comparez `docker history` de votre image avant / après le multi-stage. Qu'est-ce qui a disparu de l'image finale, et pourquoi la taille ne baisse-t-elle pas autant qu'espéré ?
 
-> …
+> Mesuré dans un Codespace, en construisant le Dockerfile d'origine (`7fcbcaf`) puis celui de `main` :
+>
+> | | Avant (`python:3.12.16-trixie`, 1 stage) | Après (multi-stage, `slim-trixie`) |
+> |---|---|---|
+> | Somme des couches (`docker history`) | ≈ 1,28 Go | ≈ 182 Mo (`check.sh` : 181 Mo) |
+> | Couches de l'image de base | ≈ 1,2 Go (dont **709 Mo** d'outils de compilation : `gcc`, en-têtes…) | ≈ 134 Mo |
+> | Dépendances Python | 79 Mo (`pip install`, dont **21 Mo** de cache pip dans `/root/.cache`) | 48 Mo (`COPY /opt/venv`) |
+>
+> Ont disparu de l'image finale : le compilateur et les outils de build (`gcc` absent), le cache pip, et le pip du venv (désinstallé dans le stage `builder`). La baisse vient surtout du passage à l'image `slim`, pas du multi-stage lui-même : nos dépendances sont des *wheels* déjà compilées, donc il n'y avait presque rien de « build » à laisser dans le premier stage. Il reste incompressibles l'OS Debian et l'interpréteur Python (≈ 134 Mo), plus `boto3`/`botocore` qui pèsent l'essentiel des 48 Mo du venv. Le `pip` de l'image de base (`/usr/local/bin/pip`) est d'ailleurs toujours présent.
 
 ## 2. Rôle Worker — @NergYR
 
