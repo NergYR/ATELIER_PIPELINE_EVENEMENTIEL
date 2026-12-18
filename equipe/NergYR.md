@@ -35,6 +35,23 @@ Côté **Plateforme**, j'ai compris que la DLQ n'est pas gérée par le worker :
 
 ## Score `./scripts/check.sh <mon rôle>` en fin d'atelier
 
+Mesuré le 18/12/2026 sur `main` (`4658d2d`, API #24 et #27 mergées), stack `docker compose` complète. `infra/init/init-aws.sh` n'étant pas encore livré, les ressources Floci ont été créées par un script d'init temporaire (non commité, mêmes ressources que le contrat) ; à remesurer avec l'init de la Plateforme.
+
 ```text
-(à coller en fin d'atelier : ./scripts/check.sh worker, stack lancée avec init-aws.sh et l'API livrés)
+━━ Rôle Worker (worker/)
+  ✅ Image localhost:5000/pipeline-worker:1.0.0 construite
+  ✅ L'image tourne avec un utilisateur non-root (USER 10001)
+  ✅ Dockerfile multi-stage (≥ 2 FROM)
+  ✅ Image < 200 Mo (actuellement 173 Mo)
+  ✅ HEALTHCHECK présent dans l'image
+  ✅ Un message valide produit un item DONE avec les bonnes valeurs
+  ✅ Un message invalide finit en FAILED ou en DLQ (sans planter le worker)
+  ✅ Le worker est toujours en vie après le message invalide
+  ✅ :9100/metrics expose jobs_processed_total
+  ✅ Tests unitaires worker/ (pytest)
+
+━━ Score
+  worker  10 / 10
 ```
+
+Vérifié en plus : `tests/e2e.sh` vert ; un message non-JSON part dans `jobs-dlq` après 3 réceptions (worker toujours `healthy`) ; `docker compose stop worker` en 4 s.
